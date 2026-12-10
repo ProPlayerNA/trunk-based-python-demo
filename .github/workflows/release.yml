@@ -49,15 +49,20 @@ jobs:
           ref: ${{ needs.release-please.outputs.tag_name }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Check the tag matches the package version
-        # Compared as PEP 440 versions: tag v1.1.0-rc.1 (semver, from release-please) == 1.1.0rc1
+      - run: uv build
+      - name: Check the built wheel's version matches the tag
+        # Compared as PEP 440 versions: tag v1.1.0-rc.1 (semver, from release-please) == wheel 1.1.0rc1
         env:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          uv run --no-project --with packaging python -c \
-            'import sys; from packaging.version import Version as V; assert V(sys.argv[1]) == V(sys.argv[2]), sys.argv' \
-            "$TAG" "$(uv version --short)"
-      - run: uv build
+          uv run --no-project --with packaging python - "$TAG" dist/*.whl <<'PY'
+          import sys
+          from packaging.utils import parse_wheel_filename
+          from packaging.version import Version
+          tag, wheel = Version(sys.argv[1]), parse_wheel_filename(sys.argv[2].rsplit("/", 1)[-1])[1]
+          assert tag == wheel, f"tag {tag} != wheel {wheel}"
+          print(f"tag and wheel agree: {wheel}")
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

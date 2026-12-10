@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: uv          # pyproject.toml + uv.lock
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-tools:
+        dependency-type: development
+    commit-message:
+      prefix: fix               # runtime deps -> "fix(deps): ..." -> patch release
+      prefix-development: chore # dev deps -> "chore(deps-dev): ..." -> no release
+      include: scope
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+      include: scope

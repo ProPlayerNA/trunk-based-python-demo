@@ -1,0 +1,25 @@
+area/library:
+  - changed-files:
+      - any-glob-to-any-file: ['src/**']
+area/experimental:
+  - changed-files:
+      - any-glob-to-any-file: ['src/tbd_demo/experimental/**']
+area/tests:
+  - changed-files:
+      - any-glob-to-any-file: ['tests/**']
+area/ci:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**', 'scripts/**']
+area/docs:
+  - changed-files:
+      - any-glob-to-any-file: ['**/*.md']
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: ['pyproject.toml', 'uv.lock']
+
+type/feature:
+  - head-branch: ['^feat']
+type/fix:
+  - head-branch: ['^fix']
+type/maintenance:
+  - head-branch: ['^(chore|ci|build|refactor|test|docs|deps)']

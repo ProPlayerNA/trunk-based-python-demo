@@ -1,0 +1,84 @@
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency: release
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # tags, releases, CHANGELOG commits
+      pull-requests: write   # the release PR
+    outputs:
+      release_created: ${{ steps.rp.outputs.release_created }}
+      tag_name: ${{ steps.rp.outputs.tag_name }}
+      version: ${{ steps.rp.outputs.version }}
+    steps:
+      # PRs opened with GITHUB_TOKEN never trigger workflows, so the release PR's CI would not run.
+      # A GitHub App token avoids that; without one, close + reopen the release PR yourself.
+      - id: app-token
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - id: rp
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Mark pre-releases (1.2.0-rc.1, -a.1, -b.1) as pre-release on GitHub
+        if: steps.rp.outputs.release_created == 'true' && contains(steps.rp.outputs.tag_name, '-')
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false
+
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check the tag matches the package version
+        # Compared as PEP 440 versions: tag v1.1.0-rc.1 (semver, from release-please) == 1.1.0rc1
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          uv run --no-project --with packaging python -c \
+            'import sys; from packaging.version import Version as V; assert V(sys.argv[1]) == V(sys.argv[2]), sys.argv' \
+            "$TAG" "$(uv version --short)"
+      - run: uv build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish-testpypi:
+    # Trusted Publishing (OIDC): no API token is stored anywhere. The environment adds a required
+    # reviewer and only allows main, so nothing reaches the index without a human approving it.
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/tbd-python-demo/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # attestations (PEP 740, Sigstore-signed provenance) are on by default with trusted publishing

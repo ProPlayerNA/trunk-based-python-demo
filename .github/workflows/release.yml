@@ -4,10 +4,10 @@ on:
     branches: [main]
 permissions:
   contents: read
-concurrency: release
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    concurrency: release   # one release-please at a time; build/publish are not locked
     permissions:
       contents: write        # tags, releases, CHANGELOG commits
       pull-requests: write   # the release PR
@@ -68,22 +68,28 @@ jobs:
           name: dist
           path: dist/
 
-  publish-testpypi:
-    # Trusted Publishing (OIDC): no API token is stored anywhere. The environment adds a required
-    # reviewer and only allows main, so nothing reaches the index without a human approving it.
-    needs: build
+  publish-dry-run:
+    # Demo: rehearses the publish without uploading anything. For a real release, replace the
+    # dry-run step with pypa/gh-action-pypi-publish (Trusted Publishing, `id-token: write`) and
+    # add a required reviewer to the environment. See README "Publishing".
+    needs: [release-please, build]
     runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/project/tbd-python-demo/
-    permissions:
-      id-token: write
+    environment: testpypi   # deployment history + only-from-main policy, no approval needed
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          # attestations (PEP 740, Sigstore-signed provenance) are on by default with trusted publishing
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Validate and dry-run the upload
+        run: uv publish --dry-run --trusted-publishing never --publish-url https://test.pypi.org/legacy/ dist/*
+      - name: Summary
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          {
+            echo "### $TAG: publish rehearsed, nothing uploaded"
+            echo '| file | sha256 |'
+            echo '|---|---|'
+            for f in dist/*; do echo "| \`$(basename "$f")\` | \`$(sha256sum "$f" | cut -c1-16)…\` |"; done
+          } >> "$GITHUB_STEP_SUMMARY"

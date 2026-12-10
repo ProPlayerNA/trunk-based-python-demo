@@ -1,10 +1,10 @@
 # tbd-python-demo
 
-A working example of **trunk-based development (TBD) for a Python library**: short-lived branches, a protected `main`, CI across every supported Python version, security scanning, automatic labels, **release-please** versioning with **pre-releases**, and **Trusted Publishing** to a package index behind a GitHub Environment approval.
+A working example of **trunk-based development (TBD) for a Python library**: short-lived branches, a protected `main`, CI across every supported Python version, security scanning, automatic labels, **release-please** versioning with **pre-releases**, and a **dry-run publish** through a GitHub Environment (nothing is uploaded; switching to real Trusted Publishing is one step, see [Publishing](#publishing-dry-run-github-environment-trusted-publishing)).
 
 Every piece was merged through this flow, so the [closed PRs](../../pulls?q=is%3Apr+is%3Aclosed) and [releases](../../releases) are the walkthrough. The Node/web-service sibling, which uses runtime feature flags, is [trunk-based-demo](https://github.com/ProPlayerNA/trunk-based-demo).
 
-**Jump to:** [Flow](#the-flow) · [CI](#ci) · [Libraries don't use feature flags](#libraries-dont-use-feature-flags) · [Versioning and pre-releases](#versioning-and-pre-releases) · [Publishing](#publishing-trusted-publishing--github-environments) · [When `main` is broken](#when-main-is-broken) · [Setup](#setup)
+**Jump to:** [Flow](#the-flow) · [CI](#ci) · [Libraries don't use feature flags](#libraries-dont-use-feature-flags) · [Versioning and pre-releases](#versioning-and-pre-releases) · [Publishing](#publishing-dry-run-github-environment-trusted-publishing) · [When `main` is broken](#when-main-is-broken) · [Setup](#setup)
 
 ## The flow
 
@@ -21,7 +21,7 @@ flowchart LR
   M --> RP[release-please<br/>release PR]
   RP -->|merge| TAG[tag vX.Y.Z / vX.Y.Z-rc.N<br/>GitHub release]
   TAG --> BUILD[build sdist + wheel]
-  BUILD -->|approval: testpypi env| PYPI[(TestPyPI<br/>+ attestations)]
+  BUILD -->|testpypi env| PYPI[publish dry run<br/>nothing uploaded]
 ```
 
 | Rule | Enforced by |
@@ -31,7 +31,7 @@ flowchart LR
 | Lint, types, unit, build, integration, PR title, dependency review all pass | ruleset: single required check `ci-ok` |
 | PR titles are [Conventional Commits](https://www.conventionalcommits.org) and decide the version | `pr-title` + release-please |
 | Releases are tags cut from `main`, including pre-releases. No release branches | release-please |
-| Nothing reaches the index without a human approving it | `testpypi` environment |
+| Only `main` can publish; every publish is recorded | `testpypi` environment |
 
 ## CI
 
@@ -93,7 +93,7 @@ gh pr merge <N> --auto --squash --body "Release-As: 1.1.0-rc.1"
 
 1. release-please updates the release PR to **`release 1.1.0-rc.1`**.
 2. Merging it tags `v1.1.0-rc.1`. The workflow marks the GitHub release as a **pre-release** (not "Latest") and builds `tbd_python_demo-1.1.0rc1` (PEP 440 form).
-3. Approve the `testpypi` deployment. Testers then opt in:
+3. The `publish-dry-run` job validates both files. With real publishing on, testers would then opt in:
    ```bash
    pip install --pre tbd-python-demo           # or pin: tbd-python-demo==1.1.0rc1
    uv add tbd-python-demo --prerelease allow
@@ -106,16 +106,23 @@ PEP 440 order: `1.1.0.dev1 < 1.1.0a1 < 1.1.0b1 < 1.1.0rc1 < 1.1.0`. Use `-a.N` /
 
 **When would you branch?** Only if `main` gains work that must *not* go into 1.1.0 while the RC is out, and it can't wait or go in `experimental`. Then cut `release/1.1` from the RC tag, cherry-pick fixes that **already landed on `main`**, release from it, and delete it after 1.1.0. Never commit to it directly.
 
-## Publishing: Trusted Publishing + GitHub Environments
+## Publishing: dry run, GitHub Environment, Trusted Publishing
 
-After a release is tagged, the `release` workflow builds the sdist and wheel from the tag, checks the tag matches the package version, then runs **`publish-testpypi`** in the `testpypi` environment:
+This demo **doesn't upload anything**. After a release is tagged, the `release` workflow:
 
-- **Trusted Publishing (OIDC):** TestPyPI trusts *this repo + `release.yml` + environment `testpypi`*. The job swaps a short-lived GitHub OIDC token for an upload token. **No PyPI API token is stored anywhere.**
-- **Required reviewer:** the job waits until a maintainer approves it in the Actions run.
-- **Branch policy:** only runs from `main` can deploy to the environment.
-- **Attestations:** `pypa/gh-action-pypi-publish` uploads Sigstore-signed provenance (PEP 740), so anyone can verify the file was built by this workflow.
+1. **`build`** builds the sdist and wheel from the tag and checks the wheel's version matches the tag.
+2. **`publish-dry-run`** runs in the `testpypi` **GitHub Environment** and calls `uv publish --dry-run`. That validates the files exactly as an upload would, uploads nothing, and writes the file names and hashes to the run summary.
 
-A real library would add a `pypi` environment the same way, usually with RCs going to both indexes and finals to PyPI only. This demo stays on TestPyPI to avoid publishing a toy to the real index.
+The environment still earns its place without an upload:
+- **Branch policy:** only runs from `main` can use it, so a feature branch can never publish.
+- **Deployment history:** every rehearsed release shows up under *Deployments*.
+- **Not locked:** only the release-please job holds the `release` lock, so a slow or failed publish never blocks the next release.
+
+### Turning on real publishing
+
+1. On PyPI (or TestPyPI), add a **trusted publisher**: owner, repo, workflow `release.yml`, environment name. **No API token is stored anywhere.** The job swaps a short-lived GitHub OIDC token for upload rights.
+2. Give the job `permissions: id-token: write` and replace the dry-run step with `pypa/gh-action-pypi-publish` (SHA-pinned). It also uploads Sigstore-signed **attestations** (PEP 740), so users can verify the file came from this workflow.
+3. Add a **required reviewer** to the environment that targets the **real** PyPI, where versions are permanent. A rehearsal or internal staging index shouldn't need one.
 
 ## When `main` is broken
 
@@ -137,9 +144,8 @@ The script is idempotent. It sets:
 - the [ruleset](.github/rulesets/main.json)
 - read-only workflow tokens
 - secret scanning and push protection, Dependabot alerts and fixes, and private vulnerability reporting
-- the `testpypi` environment: you as required reviewer, deploys only from `main`
+- the `testpypi` environment: deploys only from `main`, no reviewer (it's a dry run)
 
-Then do these by hand (they need your accounts):
+Then, by hand (it needs your accounts):
 
-1. **TestPyPI trusted publisher.** On test.pypi.org, go to *Your projects → Publishing → Add a new pending publisher*. Enter owner `ProPlayerNA`, repository `trunk-based-python-demo`, workflow `release.yml`, environment `testpypi`, project `tbd-python-demo`.
-2. **Optional: release PR CI.** PRs opened with `GITHUB_TOKEN` don't trigger CI. Either close and reopen the release PR, or create a GitHub App (Contents + Pull requests: read/write), set the repo variable `RELEASE_APP_CLIENT_ID` and the secret `RELEASE_APP_PRIVATE_KEY`.
+1. **Optional: release PR CI.** PRs opened with `GITHUB_TOKEN` don't trigger CI. Either close and reopen the release PR, or create a GitHub App (Contents + Pull requests: read/write), set the repo variable `RELEASE_APP_CLIENT_ID` and the secret `RELEASE_APP_PRIVATE_KEY`.

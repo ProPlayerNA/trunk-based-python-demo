@@ -29,10 +29,10 @@ gh api -X PUT "repos/$repo/vulnerability-alerts" >/dev/null
 gh api -X PUT "repos/$repo/automated-security-fixes" >/dev/null
 gh api -X PUT "repos/$repo/private-vulnerability-reporting" >/dev/null
 
-# Publishing environment: a human approves every upload, and only main may deploy to it.
-uid=$(gh api user -q .id)
+# Publishing environment: only main may deploy. No reviewer: it is a rehearsal (dry run).
+# For a real index, add {"type": "User", "id": <your id>} to "reviewers" on that environment.
 gh api -X PUT "repos/$repo/environments/testpypi" --input - >/dev/null <<JSON
-{"prevent_self_review": false, "reviewers": [{"type": "User", "id": $uid}],
+{"prevent_self_review": false, "reviewers": [],
  "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
 gh api "repos/$repo/environments/testpypi/deployment-branch-policies" -q '.branch_policies[].name' | grep -qx main ||

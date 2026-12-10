@@ -69,6 +69,16 @@ A web service decides at runtime what *its* users see. A library ships code to *
 
 The experimental → stable → deprecated → removed lifecycle is the library version of a flag's add → enable → remove.
 
+### Migrating from `hello()` (deprecated in 1.1, removed in 2.0)
+
+```python
+from tbd_demo import greet  # instead of: from tbd_demo.greet import hello
+
+greet("Ada")  # same result as hello("Ada")
+```
+
+Type checkers flag remaining `hello()` calls (`@deprecated`). To find them at runtime, run your tests with `-W error::DeprecationWarning`.
+
 ## Versioning and pre-releases
 
 release-please keeps one release PR open and picks the next [SemVer](https://semver.org) version from the commit types: `fix:` → patch, `feat:` → minor, `feat!:` or `BREAKING CHANGE:` → major. Merging the release PR tags `main`, publishes the GitHub release and starts the publish pipeline.

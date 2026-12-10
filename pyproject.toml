@@ -1,6 +1,6 @@
 [project]
 name = "tbd-python-demo"
-version = "1.0.0"
+version = "1.1.0"
 description = "Trunk-based development for a Python library: CI, security, pre-releases and trusted publishing."
 readme = "README.md"
 license = "MIT"

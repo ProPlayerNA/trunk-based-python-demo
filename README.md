@@ -72,8 +72,9 @@ The experimental → stable → deprecated → removed lifecycle is the library 
 ### Migrating from `hello()` (deprecated in 1.1, removed in 2.0)
 
 ```python
-from tbd_demo import greet   # instead of: from tbd_demo.greet import hello
-greet("Ada")                  # same result as hello("Ada")
+from tbd_demo import greet  # instead of: from tbd_demo.greet import hello
+
+greet("Ada")  # same result as hello("Ada")
 ```
 
 Type checkers flag remaining `hello()` calls (`@deprecated`). To find them at runtime, run your tests with `-W error::DeprecationWarning`.

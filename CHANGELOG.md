@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/ProPlayerNA/trunk-based-python-demo/compare/v1.1.0-rc.1...v1.1.0) (2026-12-10)
+
+
+### Documentation
+
+* add migration note for the hello() deprecation ([#7](https://github.com/ProPlayerNA/trunk-based-python-demo/issues/7)) ([b10d895](https://github.com/ProPlayerNA/trunk-based-python-demo/commit/b10d895d81c421385a0a4a3e6a2fd543e68a1d6b))
+
 ## [1.1.0-rc.1](https://github.com/ProPlayerNA/trunk-based-python-demo/compare/v1.0.0...v1.1.0-rc.1) (2026-12-10)
 
 

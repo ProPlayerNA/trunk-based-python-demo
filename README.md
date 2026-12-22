@@ -46,7 +46,7 @@ flowchart LR
 | CodeQL (`python`, `actions`) | SAST on the library and on the workflows (script injection); PRs, `main`, weekly |
 | `label` | `area/*`, `dependencies`, `type/*` labels |
 
-`uv run --locked` fails if `uv.lock` is out of date. Dependabot keeps `uv.lock` and the SHA-pinned actions current.
+`uv run --locked` fails if `uv.lock` is out of date. Renovate keeps `uv.lock` and the SHA-pinned actions current.
 
 Locally:
 
@@ -143,7 +143,7 @@ The script is idempotent. It sets:
 - squash-only merges, auto-delete of merged branches, auto-merge
 - the [ruleset](.github/rulesets/main.json)
 - read-only workflow tokens
-- secret scanning and push protection, Dependabot alerts and fixes, and private vulnerability reporting
+- secret scanning and push protection, vulnerability alerts (read by Renovate), and private vulnerability reporting
 - the `testpypi` environment: deploys only from `main`, no reviewer (it's a dry run)
 
 Then, by hand (it needs your accounts):

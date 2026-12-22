@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests",
+    "schedule:weekly"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "GitHub Actions: one weekly PR, ci(deps), no release",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "actions",
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "Dev tools: one weekly PR, chore(deps), no release",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "dependency-groups"
+      ],
+      "groupName": "dev-tools"
+    }
+  ]
+}

@@ -21,12 +21,12 @@ fi
 gh api -X PUT "repos/$repo/actions/permissions/workflow" \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true >/dev/null
 
-# Security: secret scanning + push protection, Dependabot alerts/fixes, private vulnerability reports.
+# Security: secret scanning + push protection, vulnerability alerts (Renovate reads them), private vulnerability reports.
 gh api -X PATCH "repos/$repo" --input - >/dev/null <<'JSON'
 {"security_and_analysis": {"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protection": {"status": "enabled"}}}
 JSON
 gh api -X PUT "repos/$repo/vulnerability-alerts" >/dev/null
-gh api -X PUT "repos/$repo/automated-security-fixes" >/dev/null
+gh api -X DELETE "repos/$repo/automated-security-fixes" >/dev/null   # Renovate opens the security PRs
 gh api -X PUT "repos/$repo/private-vulnerability-reporting" >/dev/null
 
 # Publishing environment: only main may deploy. No reviewer: it is a rehearsal (dry run).
